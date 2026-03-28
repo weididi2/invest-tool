@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="UTF-8">
+<title>投资决策系统</title>
+
+<style>
+body { font-family: Arial; max-width: 600px; margin: 40px auto; }
+input { padding: 8px; margin: 5px 0; width: 100%; }
+button { padding: 10px; background: black; color: white; width: 100%; }
+.result { margin-top: 20px; padding: 15px; border: 1px solid #ddd; }
+</style>
+</head>
+
+<body>
+
+<h2>📊 标普500自动定投系统</h2>
+
+<label>每月投资金额</label>
+<input type="number" id="cash" placeholder="10000">
+
+<label>估值分位 (%)</label>
+<input type="number" id="valuation" placeholder="65">
+
+<button onclick="calculate()">计算</button>
+
+<div class="result" id="result"></div>
+
+<script>
+async function getDrawdown() {
+    let res = await fetch("https://api.allorigins.win/raw?url=https://query1.finance.yahoo.com/v8/finance/chart/%5EGSPC?range=1y&interval=1d");
+    let data = await res.json();
+
+    let prices = data.chart.result[0].indicators.quote[0].close;
+    let current = prices[prices.length - 1];
+    let max = Math.max(...prices);
+
+    return ((current - max) / max) * 100;
+}
+
+async function calculate() {
+    let cash = parseFloat(document.getElementById("cash").value);
+    let valuation = parseFloat(document.getElementById("valuation").value);
+
+    if (!cash || !valuation) {
+        alert("请填写完整数据");
+        return;
+    }
+
+    let drawdown = await getDrawdown();
+
+    let base = cash * 0.5;
+    let enhance = 0;
+
+    if (drawdown <= -30) enhance = cash * 0.5;
+    else if (drawdown <= -20) enhance = cash * 0.3;
+    else if (drawdown <= -10) enhance = cash * 0.1;
+
+    if (valuation >= 80) enhance *= 0.5;
+
+    let total = base + enhance;
+
+    document.getElementById("result").innerHTML = `
+        <p>当前回撤：${drawdown.toFixed(2)}%</p>
+        <p>基础定投：$${base}</p>
+        <p>增强加仓：$${enhance}</p>
+        <h3>👉 总投资：$${total}</h3>
+    `;
+}
+</script>
+
+</body>
+</html>
